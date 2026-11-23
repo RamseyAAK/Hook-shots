@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Rigidbody2D))]
 public class PlayerController : MonoBehaviour
 {
+    // ---- References to Player object pieces --------------------
     public GameObject leftClaw;
     public GameObject rightClaw;
 
@@ -13,20 +14,24 @@ public class PlayerController : MonoBehaviour
     public DistanceJoint2D leftConnection;
     public DistanceJoint2D rightConnection;
 
-    private Vector2 leftAim = default;
-    private Vector2 rightAim = default;
-
-    public float hookshotReach = 6f;
-    public float armStrength = 100f;
-
     public PhysicsMaterial2D frictionMaterial;
     public PhysicsMaterial2D frictionlessMaterial;
 
     public Material leftRope;
     public Material rightRope;
+    //_____________________________________________________________
+
+    // ---- Internal use ------------------------------------------
+    private Vector2 leftAim = default;
+    private Vector2 rightAim = default;
 
     private static readonly int _PointOneTwo = Shader.PropertyToID("_PointOneTwo");
     private static readonly int _Length = Shader.PropertyToID("_Length");
+    //_____________________________________________________________
+
+    // ---- Player Config -----------------------------------------
+    public float hookshotReach = 6f;
+    public float armStrength = 100f;
 
     [Header("Motility Toggles")]
     public bool gravity = true;
@@ -34,12 +39,14 @@ public class PlayerController : MonoBehaviour
     public bool arm_collision = true;
     public bool arm_friction = true;
     public bool body_friction = true;
+    //_____________________________________________________________
 
 
     
 
     void Start()
     {
+        // ---- Enact Player config -------------------------------
         leftSpring.maxForce = armStrength;
         leftSpring.maxTorque = armStrength;
         rightSpring.maxForce = armStrength;
@@ -85,29 +92,36 @@ public class PlayerController : MonoBehaviour
         } else {
             main_rb.sharedMaterial = frictionlessMaterial;
         }
+        //_________________________________________________________
 
 
 
     }
 
-    // Update is called once per frame
     void Update()
     {
         Vector4 oneTwo = default;
         if (leftConnection.connectedBody != null) {
+            // Get and set numbers for hookshot rope visual
             oneTwo.Set(leftClaw.transform.position.x, leftClaw.transform.position.y, leftConnection.connectedBody.transform.TransformPoint(leftConnection.connectedAnchor).x, leftConnection.connectedBody.transform.TransformPoint(leftConnection.connectedAnchor).y);
             leftRope.SetVector(_PointOneTwo, oneTwo);
+
+            // Draw debug line for hookshot connection
             Debug.DrawLine(leftClaw.transform.position, leftConnection.connectedBody.transform.TransformPoint(leftConnection.connectedAnchor), Color.green);
         }
 
         if (rightConnection.connectedBody != null) {
+            //Get and set numbers for hookshot rope visual
             oneTwo.Set(rightClaw.transform.position.x, rightClaw.transform.position.y, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor).x, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor).y);
             rightRope.SetVector(_PointOneTwo, oneTwo);
+
+            // Draw debug line for hookshot connection
             Debug.DrawLine(rightClaw.transform.position, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor), Color.green);
         }
 
     }
 
+    // Read value into provided variable from input action callback context
     private bool validatedInputValue<T>(InputAction.CallbackContext context, ref T value) where T : struct
     {
         try {
@@ -120,9 +134,9 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    // Perform Raycast from origin to dir * dist, returning Raycast hit
     private RaycastHit2D HookTrace(Vector2 origin, Vector2 dir, float dist, bool debug)
     {
-        // dir.Normalize();
         RaycastHit2D hit = Physics2D.Raycast(origin, dir, dist, ~LayerMask.GetMask("Player"));
         if (debug) {
             if (hit.collider) {
@@ -135,71 +149,80 @@ public class PlayerController : MonoBehaviour
         return hit;
     }
 
+    // ---- Hookshot Fire Events ----------------------------------
+    // Master function for FireEvents
+    private void FireEvent(InputAction.CallbackContext context, ref Vector2 aimValue, GameObject claw, DistanceJoint2D connectionJoint, Material ropeMat) 
+    {
+        // If action has started and player is aiming ...
+        if (context.started && aimValue.magnitude > 0.1) {
+            System.Single value = default;
+            // If input was valid ...
+            if (validatedInputValue<System.Single>(context, ref value)) {
+                // HookTrace and ...
+                RaycastHit2D hit = HookTrace(claw.transform.position, aimValue, hookshotReach, true);
+                // If a rigidbody was hit ...
+                if (hit.rigidbody) {
+                    // set connection joint properties
+                    connectionJoint.connectedBody = hit.rigidbody;
+                    connectionJoint.connectedAnchor = hit.rigidbody.transform.InverseTransformPoint(hit.point);
+                    connectionJoint.distance = Vector2.Distance(hit.point, claw.transform.position);
+
+                    // Update material property
+                    ropeMat.SetFloat(_Length, connectionJoint.distance * 1.001f);
+
+                    // Enable joint
+                    connectionJoint.enabled = true;
+                    // Debug.Log(hit.rigidbody);
+                }
+            } else {
+                Debug.Log("Value is null");
+            } 
+        }
+        // Else if action was cancled and there was previously a connection ... 
+        else if (context.canceled && connectionJoint.connectedBody != null) {
+            // Disable connection and unset connected body
+            connectionJoint.enabled = false;
+            connectionJoint.connectedBody = null;
+
+            // Update material property
+            ropeMat.SetFloat(_Length, 0.0f);
+        }
+    }
+
+    // RightFire event for player input component
     public void RightFire(InputAction.CallbackContext context)
     {
-        if (context.started && rightAim.magnitude > 0.1) {
-            System.Single value = default;
-            if (validatedInputValue<System.Single>(context, ref value)) {
-                RaycastHit2D hit = HookTrace(rightClaw.transform.position, rightAim, hookshotReach, true);
-                if (hit.rigidbody) {
-                    rightConnection.connectedBody = hit.rigidbody;
-                    rightConnection.connectedAnchor = hit.rigidbody.transform.InverseTransformPoint(hit.point);
-                    rightConnection.distance = Vector2.Distance(hit.point, rightClaw.transform.position);
-                    rightRope.SetFloat(_Length, rightConnection.distance * 1.001f);
-                    rightConnection.enabled = true;
-                    Debug.Log(hit.rigidbody);
-                }
-            } else {
-                Debug.Log("Value is null");
-            } 
-        } else if (context.canceled && rightConnection.connectedBody != null) {
-            rightConnection.enabled = false;
-            rightConnection.connectedBody = null;
-            rightRope.SetFloat(_Length, 0.0f);
-        }
+        FireEvent(context, ref rightAim, rightClaw, rightConnection, rightRope);
     }
 
+    // LeftFire event for player input component
     public void LeftFire(InputAction.CallbackContext context)
     {
-        if (context.started && leftAim.magnitude > 0.1) {
-            System.Single value = default;
-            if (validatedInputValue<System.Single>(context, ref value)) {
-                RaycastHit2D hit = HookTrace(leftClaw.transform.position, leftAim, hookshotReach, true);
-                if (hit.rigidbody) {
-                    leftConnection.connectedBody = hit.rigidbody;
-                    leftConnection.connectedAnchor = hit.rigidbody.transform.InverseTransformPoint(hit.point);
-                    leftConnection.distance = Vector2.Distance(hit.point, leftClaw.transform.position);
-                    leftRope.SetFloat(_Length, leftConnection.distance * 1.001f);
-                    leftConnection.enabled = true;
-                    Debug.Log(hit.rigidbody);
-                }
-            } else {
-                Debug.Log("Value is null");
-            } 
-        } else if (context.canceled && leftConnection.connectedBody != null) {
-            leftConnection.enabled = false;
-            leftConnection.connectedBody = null;
-            leftRope.SetFloat(_Length, 0.0f);
-        }
+        FireEvent(context, ref leftAim, leftClaw, leftConnection, leftRope);
+    }
+    //_____________________________________________________________
+
+    // ---- Hookshot Aim Events -----------------------------------
+    // Master function for Aim Events
+    private void AimEvent(InputAction.CallbackContext context, ref Vector2 aimValue, RelativeJoint2D springJoint) 
+    {
+        if (validatedInputValue<Vector2>(context, ref aimValue)) {
+            springJoint.linearOffset = aimValue;
+        } else {
+            Debug.Log("Aim Value is null");
+        } 
     }
     
+    // RightAim event for player input component
     public void RightAim(InputAction.CallbackContext context)
     {
-        if (validatedInputValue<Vector2>(context, ref rightAim)) {
-            rightSpring.linearOffset = rightAim;
-        } else {
-            Debug.Log("Value is null");
-        } 
-        
+        AimEvent(context, ref rightAim, rightSpring);
     }
 
+    // LeftAim event for player input component
     public void LeftAim(InputAction.CallbackContext context)
     {
-        if (validatedInputValue<Vector2>(context, ref leftAim)) {
-            leftSpring.linearOffset = leftAim;
-        } else {
-            Debug.Log("Value is null");
-        } 
-        
+        AimEvent(context, ref leftAim, leftSpring);   
     }
+    //_____________________________________________________________
 }
