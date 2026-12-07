@@ -1848,7 +1848,7 @@ Transform:
   m_GameObject: {fileID: 936018605}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.19, y: 0, z: 0}
+  m_LocalPosition: {x: -3.32, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1996,12 +1996,15 @@ MonoBehaviour:
   rightSpring: {fileID: 936018614}
   leftConnection: {fileID: 1141890413}
   rightConnection: {fileID: 958224293}
-  hookshotReach: 10
-  armStrength: 40
   frictionMaterial: {fileID: 6200000, guid: 29273e6f06eba3973b180095fff501bd, type: 2}
   frictionlessMaterial: {fileID: 6200000, guid: 1dff12bd0266fe8d7843ffb7a7beb35a, type: 2}
   leftRope: {fileID: 2100000, guid: 2aac20721a46a1e0fafa89b061b98a76, type: 2}
   rightRope: {fileID: 2100000, guid: d5051fd2ba363dfa08d7bc38d85654e3, type: 2}
+  hookshotReach: 10
+  armStrength: 40
+  gripRadius: 2
+  gripReach: 6
+  gripStrength: 1
   gravity: 1
   arm_mass: 1
   arm_collision: 1

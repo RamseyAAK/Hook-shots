@@ -47,7 +47,7 @@
                     "priority": 0
                 },
                 {
-                    "name": "ReelRight",
+                    "name": "GripRight",
                     "type": "Value",
                     "id": "e9e9bc06-b472-4e88-a9be-468fac92b6cc",
                     "expectedControlType": "Analog",
@@ -57,7 +57,7 @@
                     "priority": 0
                 },
                 {
-                    "name": "ReelLeft",
+                    "name": "GripLeft",
                     "type": "Value",
                     "id": "7fd730a1-995b-45fb-9ba7-8dbfb5a5400a",
                     "expectedControlType": "Analog",
@@ -119,7 +119,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "ReelRight",
+                    "action": "GripRight",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -130,7 +130,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "ReelLeft",
+                    "action": "GripLeft",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

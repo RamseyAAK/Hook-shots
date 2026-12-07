@@ -1,5 +1,6 @@
-using UnityEngine;
+ using UnityEngine;
 using UnityEngine.InputSystem;
+using System.Collections.Generic;
 
 [RequireComponent(typeof(Rigidbody2D))]
 public class PlayerController : MonoBehaviour
@@ -24,14 +25,25 @@ public class PlayerController : MonoBehaviour
     // ---- Internal use ------------------------------------------
     private Vector2 leftAim = default;
     private Vector2 rightAim = default;
+    private Vector2 leftAim_prev = default;
+    private Vector2 rightAim_prev = default;
+    private float rightGrip = default;
+    private float leftGrip = default;
 
     private static readonly int _PointOneTwo = Shader.PropertyToID("_PointOneTwo");
     private static readonly int _Length = Shader.PropertyToID("_Length");
+
+    private static LayerMask minusPlayerMask;
+
+    private readonly List<Collider2D> _leftGripHits = new List<Collider2D>(32);
     //_____________________________________________________________
 
     // ---- Player Config -----------------------------------------
     public float hookshotReach = 6f;
     public float armStrength = 100f;
+    public float gripRadius = 2f;
+    public float gripReach = 6f;
+    public float gripStrength = 1f;
 
     [Header("Motility Toggles")]
     public bool gravity = true;
@@ -40,9 +52,16 @@ public class PlayerController : MonoBehaviour
     public bool arm_friction = true;
     public bool body_friction = true;
     //_____________________________________________________________
-
-
     
+    private ContactFilter2D _filter;
+
+    void Awake()
+    {
+        minusPlayerMask = ~LayerMask.GetMask("Player");
+        _filter = new ContactFilter2D();
+        _filter.SetLayerMask(minusPlayerMask);
+        _filter.useTriggers = false;
+    }
 
     void Start()
     {
@@ -94,8 +113,6 @@ public class PlayerController : MonoBehaviour
         }
         //_________________________________________________________
 
-
-
     }
 
     void Update()
@@ -118,7 +135,12 @@ public class PlayerController : MonoBehaviour
             // Draw debug line for hookshot connection
             Debug.DrawLine(rightClaw.transform.position, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor), Color.green);
         }
+    }
 
+    void FixedUpdate() {
+        Vector2 leftGripAim = (Vector2)transform.position + (gripReach * leftAim);
+        int hitCount = Physics2D.OverlapCircle(leftGripAim, gripRadius, _filter, _leftGripHits);
+        DrawCircle(leftGripAim, gripRadius * (1f - (leftGrip * 0.8f)), Color.green, 0f);
     }
 
     // Read value into provided variable from input action callback context
@@ -137,7 +159,7 @@ public class PlayerController : MonoBehaviour
     // Perform Raycast from origin to dir * dist, returning Raycast hit
     private RaycastHit2D HookTrace(Vector2 origin, Vector2 dir, float dist, bool debug)
     {
-        RaycastHit2D hit = Physics2D.Raycast(origin, dir, dist, ~LayerMask.GetMask("Player"));
+        RaycastHit2D hit = Physics2D.Raycast(origin, dir, dist, minusPlayerMask);
         if (debug) {
             if (hit.collider) {
                 Debug.DrawLine(origin, hit.point, Color.green, 0.5f);
@@ -175,7 +197,7 @@ public class PlayerController : MonoBehaviour
                     // Debug.Log(hit.rigidbody);
                 }
             } else {
-                Debug.Log("Value is null");
+                Debug.Log("Fire Value is null");
             } 
         }
         // Else if action was cancled and there was previously a connection ... 
@@ -225,4 +247,44 @@ public class PlayerController : MonoBehaviour
         AimEvent(context, ref leftAim, leftSpring);   
     }
     //_____________________________________________________________
+
+    // ---- Grip Events -----------------------------------
+    // Master function for Grip Events
+    private void GripEvent(InputAction.CallbackContext context, ref float gripValue) 
+    {
+        if (validatedInputValue<float>(context, ref gripValue)) {
+        } else {
+            Debug.Log("Grip Value is null");
+        } 
+    }
+    
+    // RightGrip event for player input component
+    public void RightGrip(InputAction.CallbackContext context)
+    {
+        GripEvent(context, ref rightGrip);
+    }
+
+    // LeftAim event for player input component
+    public void LeftGrip(InputAction.CallbackContext context)
+    {
+        GripEvent(context, ref leftGrip);   
+    }
+    //_____________________________________________________________
+
+    public static void DrawCircle(Vector3 center, float radius, Color color, float duration = 0f, int segments = 32)
+    {
+        if (radius <= 0f || segments <= 0) return;
+
+        float angleStep = 360f / segments;
+        Vector3 prevPoint = center + new Vector3(Mathf.Cos(0f), Mathf.Sin(0f), 0f) * radius;
+
+        for (int i = 1; i <= segments; i++)
+        {
+            float rad = Mathf.Deg2Rad * (i * angleStep);
+            Vector3 nextPoint = center + new Vector3(Mathf.Cos(rad), Mathf.Sin(rad), 0f) * radius;
+
+            Debug.DrawLine(prevPoint, nextPoint, color, duration);
+            prevPoint = nextPoint;
+        }
+    }
 }
