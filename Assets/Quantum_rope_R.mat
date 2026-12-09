@@ -28,6 +28,6 @@ Material:
     - _Length: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 0.3764706, b: 0.3764706, a: 1}
-    - _PointOneTwo: {r: 2.1232665, g: -2.421748, b: 1.8079827, a: 1.9000003}
+    - _PointOneTwo: {r: -15.50042, g: -2.190671, b: -15.341818, a: 0.48740363}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -2002,9 +2002,9 @@ MonoBehaviour:
   rightRope: {fileID: 2100000, guid: d5051fd2ba363dfa08d7bc38d85654e3, type: 2}
   hookshotReach: 10
   armStrength: 40
-  gripRadius: 2
+  gripRadius: 1.2
   gripReach: 6
-  gripStrength: 1
+  gripStrength: 1000
   gravity: 1
   arm_mass: 1
   arm_collision: 1
@@ -2140,11 +2140,35 @@ MonoBehaviour:
     m_ActionId: efade728-aa29-4e54-a8f1-5667ac6a61aa
     m_ActionName: 'Gameplay/FireLeft[/Gamepad/leftShoulder]'
   - m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 936018612}
+        m_TargetAssemblyTypeName: PlayerController, Assembly-CSharp
+        m_MethodName: RightGrip
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
     m_ActionId: e9e9bc06-b472-4e88-a9be-468fac92b6cc
     m_ActionName: 'Gameplay/ReelRight[/Gamepad/rightTrigger]'
   - m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 936018612}
+        m_TargetAssemblyTypeName: PlayerController, Assembly-CSharp
+        m_MethodName: LeftGrip
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
     m_ActionId: 7fd730a1-995b-45fb-9ba7-8dbfb5a5400a
     m_ActionName: 'Gameplay/ReelLeft[/Gamepad/leftTrigger]'
   m_NeverAutoSwitchControlSchemes: 0

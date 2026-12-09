@@ -25,17 +25,23 @@ public class PlayerController : MonoBehaviour
     // ---- Internal use ------------------------------------------
     private Vector2 leftAim = default;
     private Vector2 rightAim = default;
-    private Vector2 leftAim_prev = default;
-    private Vector2 rightAim_prev = default;
+    private Vector2 leftGripPos_prev = default;
+    private Vector2 rightGripPos_prev = default;
     private float rightGrip = default;
     private float leftGrip = default;
+    private static int numTrackedGrips = 32;
 
     private static readonly int _PointOneTwo = Shader.PropertyToID("_PointOneTwo");
     private static readonly int _Length = Shader.PropertyToID("_Length");
 
     private static LayerMask minusPlayerMask;
 
-    private readonly List<Collider2D> _leftGripHits = new List<Collider2D>(32);
+    private readonly List<Collider2D> _leftGripHits = new List<Collider2D>(numTrackedGrips);
+    private readonly List<Collider2D> _rightGripHits = new List<Collider2D>(numTrackedGrips);
+
+    Rigidbody2D main_rb;
+    Rigidbody2D left_rb;
+    Rigidbody2D right_rb;
     //_____________________________________________________________
 
     // ---- Player Config -----------------------------------------
@@ -61,6 +67,9 @@ public class PlayerController : MonoBehaviour
         _filter = new ContactFilter2D();
         _filter.SetLayerMask(minusPlayerMask);
         _filter.useTriggers = false;
+        main_rb = GetComponent<Rigidbody2D>();
+        left_rb = leftClaw.GetComponent<Rigidbody2D>();
+        right_rb = rightClaw.GetComponent<Rigidbody2D>();
     }
 
     void Start()
@@ -70,10 +79,6 @@ public class PlayerController : MonoBehaviour
         leftSpring.maxTorque = armStrength;
         rightSpring.maxForce = armStrength;
         rightSpring.maxTorque = armStrength;
-
-        Rigidbody2D main_rb = GetComponent<Rigidbody2D>();
-        Rigidbody2D left_rb = leftClaw.GetComponent<Rigidbody2D>();
-        Rigidbody2D right_rb = rightClaw.GetComponent<Rigidbody2D>();
 
         if (gravity) {
             main_rb.gravityScale = 1;
@@ -137,10 +142,29 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    private void Grip(Vector2 aimValue, float gripValue, ref Vector2 gripPos_prev, List<Collider2D> gripHits) {
+        Vector2 gripPos = (Vector2)transform.position + (gripReach * aimValue);
+        Vector2 gripPosDiff = gripPos - gripPos_prev;
+        int hitCount = Physics2D.OverlapCapsule((gripPos + gripPos_prev) / 2f, new Vector2(gripPosDiff.magnitude + 2f * gripRadius, 2f * gripRadius), CapsuleDirection2D.Horizontal, Mathf.Atan2(gripPosDiff.y, gripPosDiff.x) * Mathf.Rad2Deg, _filter, gripHits);
+        DrawCapsule2D((gripPos + gripPos_prev) / 2f, new Vector2(gripPosDiff.magnitude + 2f * gripRadius, 2f * gripRadius), CapsuleDirection2D.Horizontal, Mathf.Atan2(gripPosDiff.y, gripPosDiff.x) * Mathf.Rad2Deg, Color.green);
+
+        // TODO: force should be preportional to relative motion between grip zone and object, not just grip zone movement
+        Vector2 totalDiff = default;
+        if (gripValue > 0.01) {
+            for (int i = 0; i < hitCount; ++i) {
+                if (gripHits[i]) {
+                    gripHits[i].attachedRigidbody.AddForce(gripPosDiff * gripStrength);
+                    totalDiff += gripPosDiff;
+                }
+            }
+        }
+        main_rb.AddForce(totalDiff * (-gripStrength));
+        gripPos_prev = (Vector2)transform.position + (gripReach * aimValue);
+    }
+
     void FixedUpdate() {
-        Vector2 leftGripAim = (Vector2)transform.position + (gripReach * leftAim);
-        int hitCount = Physics2D.OverlapCircle(leftGripAim, gripRadius, _filter, _leftGripHits);
-        DrawCircle(leftGripAim, gripRadius * (1f - (leftGrip * 0.8f)), Color.green, 0f);
+        Grip(leftAim, leftGrip, ref leftGripPos_prev, _leftGripHits);
+        Grip(rightAim, rightGrip, ref rightGripPos_prev, _rightGripHits);
     }
 
     // Read value into provided variable from input action callback context
@@ -285,6 +309,44 @@ public class PlayerController : MonoBehaviour
 
             Debug.DrawLine(prevPoint, nextPoint, color, duration);
             prevPoint = nextPoint;
+        }
+    }
+
+    public static void DrawCapsule2D(Vector2 point, Vector2 size, CapsuleDirection2D direction, float angle, Color color, float duration = 0f, int segments = 16)
+    {
+        bool isVertical = direction == CapsuleDirection2D.Vertical;
+        float radius = (isVertical ? size.x : size.y) * 0.5f;
+        float length = isVertical ? size.y : size.x;
+        
+        // Distance from center to the center of each hemispherical cap
+        // Clamped to 0 in case the length is smaller than the diameter (making it a circle)
+        float halfStraight = Mathf.Max(0f, (length * 0.5f) - radius);
+
+        Quaternion rot = Quaternion.Euler(0f, 0f, angle);
+        Vector2 forward = rot * (isVertical ? Vector2.up : Vector2.right);
+        Vector2 side = rot * (isVertical ? Vector2.right : Vector2.up);
+
+        Vector2 capCenterA = point + forward * halfStraight;
+        Vector2 capCenterB = point - forward * halfStraight;
+
+        // 1. Draw the two straight parallel sides
+        Debug.DrawLine(capCenterA + side * radius, capCenterB + side * radius, color, duration);
+        Debug.DrawLine(capCenterA - side * radius, capCenterB - side * radius, color, duration);
+
+        // 2. Draw the two semi-circle end caps
+        float step = Mathf.PI / segments;
+        for (int i = 0; i < segments; i++)
+        {
+            float a1 = i * step;
+            float a2 = (i + 1) * step;
+
+            Vector2 offset1 = (side * Mathf.Cos(a1) + forward * Mathf.Sin(a1)) * radius;
+            Vector2 offset2 = (side * Mathf.Cos(a2) + forward * Mathf.Sin(a2)) * radius;
+
+            // Top/Right cap
+            Debug.DrawLine(capCenterA + offset1, capCenterA + offset2, color, duration);
+            // Bottom/Left cap (mirrored)
+            Debug.DrawLine(capCenterB - offset1, capCenterB - offset2, color, duration);
         }
     }
 }
