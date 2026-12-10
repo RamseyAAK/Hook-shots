@@ -6,12 +6,6 @@ using System.Collections.Generic;
 public class PlayerController : MonoBehaviour
 {
     // ---- References to Player object pieces --------------------
-    public GameObject leftClaw;
-    public GameObject rightClaw;
-
-    public RelativeJoint2D leftSpring;
-    public RelativeJoint2D rightSpring;
-
     public DistanceJoint2D leftConnection;
     public DistanceJoint2D rightConnection;
 
@@ -35,6 +29,7 @@ public class PlayerController : MonoBehaviour
     private static readonly int _Length = Shader.PropertyToID("_Length");
 
     private static LayerMask minusPlayerMask;
+    private ContactFilter2D _filter;
 
     private readonly List<Collider2D> _leftGripHits = new List<Collider2D>(numTrackedGrips);
     private readonly List<Collider2D> _rightGripHits = new List<Collider2D>(numTrackedGrips);
@@ -46,20 +41,15 @@ public class PlayerController : MonoBehaviour
 
     // ---- Player Config -----------------------------------------
     public float hookshotReach = 6f;
-    public float armStrength = 100f;
     public float gripRadius = 2f;
     public float gripReach = 6f;
     public float gripStrength = 1f;
 
     [Header("Motility Toggles")]
     public bool gravity = true;
-    public bool arm_mass = true;
-    public bool arm_collision = true;
-    public bool arm_friction = true;
     public bool body_friction = true;
     //_____________________________________________________________
     
-    private ContactFilter2D _filter;
 
     void Awake()
     {
@@ -68,18 +58,11 @@ public class PlayerController : MonoBehaviour
         _filter.SetLayerMask(minusPlayerMask);
         _filter.useTriggers = false;
         main_rb = GetComponent<Rigidbody2D>();
-        left_rb = leftClaw.GetComponent<Rigidbody2D>();
-        right_rb = rightClaw.GetComponent<Rigidbody2D>();
     }
 
     void Start()
     {
         // ---- Enact Player config -------------------------------
-        leftSpring.maxForce = armStrength;
-        leftSpring.maxTorque = armStrength;
-        rightSpring.maxForce = armStrength;
-        rightSpring.maxTorque = armStrength;
-
         if (gravity) {
             main_rb.gravityScale = 1;
             left_rb.gravityScale = 1;
@@ -88,27 +71,6 @@ public class PlayerController : MonoBehaviour
             main_rb.gravityScale = 0;
             left_rb.gravityScale = 0;
             right_rb.gravityScale = 0;
-        }
-
-        if (arm_mass) {
-            left_rb.mass = 1;
-            right_rb.mass = 1;
-        } else {
-            left_rb.mass = 0;
-            right_rb.mass = 0;
-        }
-
-        if (!arm_collision) {
-            left_rb.excludeLayers = LayerMask.GetMask("Default");
-            right_rb.excludeLayers = LayerMask.GetMask("Default");
-        }
-
-        if (arm_friction) {
-            left_rb.sharedMaterial = frictionMaterial;
-            right_rb.sharedMaterial = frictionMaterial;
-        } else {
-            left_rb.sharedMaterial = frictionlessMaterial;
-            right_rb.sharedMaterial = frictionlessMaterial;
         }
 
         if (body_friction) {
@@ -125,20 +87,20 @@ public class PlayerController : MonoBehaviour
         Vector4 oneTwo = default;
         if (leftConnection.connectedBody != null) {
             // Get and set numbers for hookshot rope visual
-            oneTwo.Set(leftClaw.transform.position.x, leftClaw.transform.position.y, leftConnection.connectedBody.transform.TransformPoint(leftConnection.connectedAnchor).x, leftConnection.connectedBody.transform.TransformPoint(leftConnection.connectedAnchor).y);
+            oneTwo.Set(transform.position.x, transform.position.y, leftConnection.connectedBody.transform.TransformPoint(leftConnection.connectedAnchor).x, leftConnection.connectedBody.transform.TransformPoint(leftConnection.connectedAnchor).y);
             leftRope.SetVector(_PointOneTwo, oneTwo);
 
             // Draw debug line for hookshot connection
-            Debug.DrawLine(leftClaw.transform.position, leftConnection.connectedBody.transform.TransformPoint(leftConnection.connectedAnchor), Color.green);
+            Debug.DrawLine(transform.position, leftConnection.connectedBody.transform.TransformPoint(leftConnection.connectedAnchor), Color.green);
         }
 
         if (rightConnection.connectedBody != null) {
             //Get and set numbers for hookshot rope visual
-            oneTwo.Set(rightClaw.transform.position.x, rightClaw.transform.position.y, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor).x, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor).y);
+            oneTwo.Set(transform.position.x, transform.position.y, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor).x, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor).y);
             rightRope.SetVector(_PointOneTwo, oneTwo);
 
             // Draw debug line for hookshot connection
-            Debug.DrawLine(rightClaw.transform.position, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor), Color.green);
+            Debug.DrawLine(transform.position, rightConnection.connectedBody.transform.TransformPoint(rightConnection.connectedAnchor), Color.green);
         }
     }
 
@@ -197,63 +159,65 @@ public class PlayerController : MonoBehaviour
 
     // ---- Hookshot Fire Events ----------------------------------
     // Master function for FireEvents
-    private void FireEvent(InputAction.CallbackContext context, ref Vector2 aimValue, GameObject claw, DistanceJoint2D connectionJoint, Material ropeMat) 
+    private void FireEvent(InputAction.CallbackContext context, ref Vector2 aimValue, DistanceJoint2D connectionJoint, Material ropeMat) 
     {
-        // If action has started and player is aiming ...
-        if (context.started && aimValue.magnitude > 0.1) {
-            System.Single value = default;
-            // If input was valid ...
-            if (validatedInputValue<System.Single>(context, ref value)) {
-                // HookTrace and ...
-                RaycastHit2D hit = HookTrace(claw.transform.position, aimValue, hookshotReach, true);
-                // If a rigidbody was hit ...
-                if (hit.rigidbody) {
-                    // set connection joint properties
-                    connectionJoint.connectedBody = hit.rigidbody;
-                    connectionJoint.connectedAnchor = hit.rigidbody.transform.InverseTransformPoint(hit.point);
-                    connectionJoint.distance = Vector2.Distance(hit.point, claw.transform.position);
+        // If action has started ...
+        if (context.started) {
+            // If there was a connection ...
+            if (connectionJoint.connectedBody != null) {
+                // Disable connection and unset connected body
+                connectionJoint.enabled = false;
+                connectionJoint.connectedBody = null;
 
-                    // Update material property
-                    ropeMat.SetFloat(_Length, connectionJoint.distance * 1.001f);
-
-                    // Enable joint
-                    connectionJoint.enabled = true;
-                    // Debug.Log(hit.rigidbody);
-                }
-            } else {
-                Debug.Log("Fire Value is null");
+                // Update material property
+                ropeMat.SetFloat(_Length, 0.0f);
             } 
-        }
-        // Else if action was cancled and there was previously a connection ... 
-        else if (context.canceled && connectionJoint.connectedBody != null) {
-            // Disable connection and unset connected body
-            connectionJoint.enabled = false;
-            connectionJoint.connectedBody = null;
+            // Else if there was not a connection and player is aiming ...
+            else if (aimValue.magnitude > 0.1) {
+                System.Single value = default;
+                // If input was valid ...
+                if (validatedInputValue<System.Single>(context, ref value)) {
+                    // HookTrace and ...
+                    RaycastHit2D hit = HookTrace(transform.position, aimValue, hookshotReach, true);
+                    // If a rigidbody was hit ...
+                    if (hit.rigidbody) {
+                        // set connection joint properties
+                        connectionJoint.connectedBody = hit.rigidbody;
+                        connectionJoint.connectedAnchor = hit.rigidbody.transform.InverseTransformPoint(hit.point);
+                        connectionJoint.distance = Vector2.Distance(hit.point, transform.position);
 
-            // Update material property
-            ropeMat.SetFloat(_Length, 0.0f);
+                        // Update material property
+                        ropeMat.SetFloat(_Length, connectionJoint.distance * 1.001f);
+
+                        // Enable joint
+                        connectionJoint.enabled = true;
+                        // Debug.Log(hit.rigidbody);
+                    }
+                } else {
+                    Debug.Log("Fire Value is null");
+                } 
+            }
         }
     }
 
     // RightFire event for player input component
     public void RightFire(InputAction.CallbackContext context)
     {
-        FireEvent(context, ref rightAim, rightClaw, rightConnection, rightRope);
+        FireEvent(context, ref rightAim, rightConnection, rightRope);
     }
 
     // LeftFire event for player input component
     public void LeftFire(InputAction.CallbackContext context)
     {
-        FireEvent(context, ref leftAim, leftClaw, leftConnection, leftRope);
+        FireEvent(context, ref leftAim, leftConnection, leftRope);
     }
     //_____________________________________________________________
 
     // ---- Hookshot Aim Events -----------------------------------
     // Master function for Aim Events
-    private void AimEvent(InputAction.CallbackContext context, ref Vector2 aimValue, RelativeJoint2D springJoint) 
+    private void AimEvent(InputAction.CallbackContext context, ref Vector2 aimValue) 
     {
         if (validatedInputValue<Vector2>(context, ref aimValue)) {
-            springJoint.linearOffset = aimValue;
         } else {
             Debug.Log("Aim Value is null");
         } 
@@ -262,13 +226,13 @@ public class PlayerController : MonoBehaviour
     // RightAim event for player input component
     public void RightAim(InputAction.CallbackContext context)
     {
-        AimEvent(context, ref rightAim, rightSpring);
+        AimEvent(context, ref rightAim);
     }
 
     // LeftAim event for player input component
     public void LeftAim(InputAction.CallbackContext context)
     {
-        AimEvent(context, ref leftAim, leftSpring);   
+        AimEvent(context, ref leftAim);   
     }
     //_____________________________________________________________
 
@@ -294,23 +258,6 @@ public class PlayerController : MonoBehaviour
         GripEvent(context, ref leftGrip);   
     }
     //_____________________________________________________________
-
-    public static void DrawCircle(Vector3 center, float radius, Color color, float duration = 0f, int segments = 32)
-    {
-        if (radius <= 0f || segments <= 0) return;
-
-        float angleStep = 360f / segments;
-        Vector3 prevPoint = center + new Vector3(Mathf.Cos(0f), Mathf.Sin(0f), 0f) * radius;
-
-        for (int i = 1; i <= segments; i++)
-        {
-            float rad = Mathf.Deg2Rad * (i * angleStep);
-            Vector3 nextPoint = center + new Vector3(Mathf.Cos(rad), Mathf.Sin(rad), 0f) * radius;
-
-            Debug.DrawLine(prevPoint, nextPoint, color, duration);
-            prevPoint = nextPoint;
-        }
-    }
 
     public static void DrawCapsule2D(Vector2 point, Vector2 size, CapsuleDirection2D direction, float angle, Color color, float duration = 0f, int segments = 16)
     {
